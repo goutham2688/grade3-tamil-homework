@@ -1,0 +1,5 @@
+# Family practice videos must not be committed to the public repo.
+*.mp4
+*.mov
+*.m4v
+*.webm

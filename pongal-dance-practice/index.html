@@ -1,0 +1,1117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A gamified Pongal dance practice page with open levels, combos, looping sections, and speed stars.">
+  <title>Pongal Dance Practice</title>
+  <style>
+    :root {
+      --bg: #fff7e8;
+      --card: #ffffff;
+      --ink: #2b2118;
+      --muted: #75665a;
+      --green: #176b4d;
+      --green-dark: #0d4d36;
+      --turmeric: #f2b705;
+      --maroon: #8c2f39;
+      --cream: #fff1cf;
+      --line: #ecdcc2;
+      --shadow: 0 14px 36px rgba(84, 52, 20, .13);
+      --radius: 22px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 8% 0%, rgba(242,183,5,.28), transparent 28rem),
+        radial-gradient(circle at 96% 12%, rgba(23,107,77,.18), transparent 26rem),
+        var(--bg);
+    }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    .wrap { width: min(1180px, calc(100% - 28px)); margin: 0 auto; }
+    header { padding: 28px 0 18px; text-align: center; }
+    .eyebrow {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--green);
+      color: white;
+      font-size: .82rem;
+      font-weight: 800;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+    h1 { margin: 12px 0 6px; font-size: clamp(2.1rem, 6vw, 4rem); line-height: 1; }
+    .subtitle { margin: 0 auto; max-width: 720px; color: var(--muted); font-size: 1.05rem; }
+    .tabs {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin: 22px 0;
+    }
+    .tab {
+      border: 2px solid var(--green);
+      background: white;
+      color: var(--green-dark);
+      border-radius: 999px;
+      padding: 11px 20px;
+      font-weight: 850;
+      min-height: 48px;
+    }
+    .tab[aria-selected="true"] { background: var(--green); color: white; }
+    .tab:disabled { border-color: var(--line); color: var(--muted); background: rgba(255,255,255,.65); cursor: default; }
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 1.08fr) minmax(340px, .92fr);
+      gap: 22px;
+      align-items: start;
+      padding-bottom: 34px;
+    }
+    .card {
+      background: rgba(255,255,255,.94);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .player-card { padding: 18px; position: sticky; top: 14px; }
+    .player-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 14px;
+      align-items: start;
+      margin-bottom: 12px;
+    }
+    .player-head h2 { margin: 0; font-size: 1.45rem; }
+    .player-head p { margin: 4px 0 0; color: var(--muted); }
+    .time-pill {
+      flex: 0 0 auto;
+      background: var(--cream);
+      border: 1px solid #f0d48a;
+      border-radius: 999px;
+      padding: 7px 11px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+    .stage {
+      position: relative;
+      aspect-ratio: 16 / 9;
+      background: #17120e;
+      border-radius: 18px;
+      overflow: hidden;
+    }
+    .stage video, .stage iframe, #ytPlayer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+    }
+    .stage video { object-fit: contain; background: #17120e; }
+    .stage.mirrored video, .stage.mirrored iframe { transform: scaleX(-1); }
+    .notice {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      text-align: center;
+      color: white;
+      background: linear-gradient(145deg, var(--green-dark), var(--maroon));
+    }
+    .notice[hidden], .stage video[hidden], #ytPlayer[hidden] { display: none; }
+    .notice strong { display: block; font-size: 1.35rem; margin-bottom: 8px; }
+    .segment-progress {
+      height: 10px;
+      background: #f0e2cb;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 14px 0 8px;
+    }
+    .segment-progress > div {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--turmeric), var(--maroon));
+      border-radius: inherit;
+      transition: width .12s linear;
+    }
+    .status {
+      min-height: 1.5em;
+      color: var(--muted);
+      font-weight: 650;
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .control-group {
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 12px;
+      background: #fffdf8;
+    }
+    .control-group.full { grid-column: 1 / -1; }
+    .label {
+      display: block;
+      margin-bottom: 8px;
+      color: var(--muted);
+      font-size: .82rem;
+      font-weight: 850;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+    }
+    .button-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      border: 2px solid var(--green);
+      background: white;
+      color: var(--green-dark);
+      border-radius: 13px;
+      padding: 10px 14px;
+      min-height: 46px;
+      font-weight: 850;
+    }
+    .btn.primary { background: var(--green); color: white; }
+    .btn.maroon { border-color: var(--maroon); color: var(--maroon); }
+    .btn.active { background: var(--turmeric); border-color: #c99500; color: #3d2c00; }
+    .btn:disabled { opacity: .48; cursor: not-allowed; }
+    select, input[type="url"], input[type="text"] {
+      width: 100%;
+      min-height: 46px;
+      border: 2px solid var(--line);
+      border-radius: 13px;
+      padding: 9px 11px;
+      background: white;
+      color: var(--ink);
+    }
+    .award {
+      width: 100%;
+      border: 0;
+      border-radius: 16px;
+      padding: 15px 16px;
+      background: linear-gradient(135deg, var(--turmeric), #ffcf3d);
+      color: #3d2c00;
+      font-size: 1.05rem;
+      font-weight: 950;
+      box-shadow: 0 8px 20px rgba(242,183,5,.32);
+    }
+    .award:disabled { background: #eadfc9; color: var(--muted); box-shadow: none; }
+    details.setup {
+      margin-top: 14px;
+      border-top: 1px solid var(--line);
+      padding-top: 12px;
+    }
+    details.setup summary { cursor: pointer; font-weight: 850; color: var(--green-dark); }
+    .setup p { color: var(--muted); }
+    .setup-grid { display: grid; gap: 9px; margin-top: 10px; }
+    .map-card { padding: 18px; }
+    .map-card h2 { margin: 0 0 6px; font-size: 1.45rem; }
+    .map-card > p { margin: 0 0 16px; color: var(--muted); }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .stat {
+      background: var(--cream);
+      border: 1px solid #f0d48a;
+      border-radius: 16px;
+      padding: 12px;
+      text-align: center;
+    }
+    .stat strong { display: block; font-size: 1.35rem; }
+    .stat span { color: var(--muted); font-size: .84rem; font-weight: 750; }
+    .overall-progress {
+      height: 12px;
+      background: #f0e2cb;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+    .overall-progress > div {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--green), var(--turmeric));
+      transition: width .25s ease;
+    }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+    .badge {
+      border-radius: 999px;
+      padding: 7px 11px;
+      background: #eee4d3;
+      color: var(--muted);
+      font-size: .88rem;
+      font-weight: 800;
+    }
+    .badge.earned { background: var(--green); color: white; }
+    .nodes { display: grid; gap: 12px; }
+    .node {
+      position: relative;
+      border: 2px solid var(--line);
+      border-radius: 18px;
+      padding: 14px;
+      background: #fffdf8;
+    }
+    .node.active { border-color: var(--turmeric); box-shadow: 0 0 0 4px rgba(242,183,5,.2); }
+    .node.combo { background: #f4fbf7; border-color: #b9dccb; }
+    .node.checkpoint { background: #fff6df; border-color: #ecd28a; }
+    .node.final { background: #fff0f1; border-color: #e3aab0; }
+    .node-top {
+      display: flex;
+      gap: 12px;
+      align-items: start;
+    }
+    .node-number {
+      flex: 0 0 auto;
+      width: 42px;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: var(--green);
+      color: white;
+      font-weight: 950;
+    }
+    .combo .node-number, .checkpoint .node-number { background: var(--maroon); }
+    .final .node-number { background: var(--turmeric); color: #3d2c00; }
+    .node h3 { margin: 1px 0 3px; font-size: 1.08rem; }
+    .node .meta { color: var(--muted); font-size: .92rem; }
+    .stars {
+      margin-left: auto;
+      flex: 0 0 auto;
+      color: #d8c9ae;
+      font-size: 1.25rem;
+      letter-spacing: .08em;
+      white-space: nowrap;
+    }
+    .stars .filled { color: var(--turmeric); text-shadow: 0 1px 0 #b98200; }
+    .node-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .parts {
+      display: grid;
+      gap: 8px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px dashed var(--line);
+    }
+    .part-btn {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      text-align: left;
+      border: 1px solid var(--line);
+      background: white;
+      border-radius: 13px;
+      padding: 11px 12px;
+      font-weight: 750;
+    }
+    .part-btn.active { border-color: var(--turmeric); background: #fff8df; }
+    .part-btn span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .reset {
+      margin-top: 16px;
+      border: 0;
+      background: transparent;
+      color: var(--maroon);
+      font-weight: 800;
+      padding: 8px 0;
+    }
+    footer { padding: 0 0 30px; text-align: center; color: var(--muted); }
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 22px;
+      transform: translate(-50%, 90px);
+      max-width: calc(100% - 32px);
+      background: var(--green-dark);
+      color: white;
+      border-radius: 999px;
+      padding: 13px 18px;
+      font-weight: 850;
+      box-shadow: var(--shadow);
+      transition: transform .25s ease;
+      z-index: 20;
+      text-align: center;
+    }
+    .toast.show { transform: translate(-50%, 0); }
+    @media (max-width: 900px) {
+      main { grid-template-columns: 1fr; }
+      .player-card { position: static; }
+    }
+    @media (max-width: 560px) {
+      .wrap { width: calc(100% - 18px); }
+      header { padding-top: 20px; }
+      .player-card, .map-card { padding: 14px; }
+      .controls { grid-template-columns: 1fr; }
+      .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .stat { padding: 10px 6px; }
+      .node-top { gap: 9px; }
+      .stars { font-size: 1.05rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      * { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <span class="eyebrow">Practice Game</span>
+      <h1>Pongal Dance Practice</h1>
+      <p class="subtitle">Pick any level, loop the steps, earn speed stars, then connect the parts into combos. Every level is open — jump around freely.</p>
+      <nav class="tabs" id="tabs" aria-label="Practice videos"></nav>
+    </header>
+
+    <main>
+      <section class="card player-card" id="playerCard" aria-label="Dance video player">
+        <div class="player-head">
+          <div>
+            <h2 id="currentTitle">Level 1</h2>
+            <p id="currentSubtitle">Opening, marching groove, arms up and turn</p>
+          </div>
+          <div class="time-pill" id="timePill">0:00–0:08</div>
+        </div>
+
+        <div class="stage" id="stage">
+          <video id="localVideo" playsinline preload="metadata"></video>
+          <div id="ytPlayer" hidden></div>
+          <div class="notice" id="videoNotice" hidden>
+            <div>
+              <strong>Video link needed</strong>
+              Add the unlisted video link in “Video setup” below, then share the link it creates.
+            </div>
+          </div>
+        </div>
+
+        <div class="segment-progress" aria-hidden="true"><div id="segmentBar"></div></div>
+        <div class="status" id="status" role="status">Choose a level or part to start looping.</div>
+
+        <div class="controls">
+          <div class="control-group">
+            <span class="label">Playback</span>
+            <div class="button-row">
+              <button class="btn primary" id="playPauseBtn" type="button">Play</button>
+              <button class="btn" id="restartBtn" type="button">Restart</button>
+              <button class="btn" id="mirrorBtn" type="button" aria-pressed="false">Mirror</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <span class="label">Speed = stars</span>
+            <div class="button-row" id="speedButtons">
+              <button class="btn" type="button" data-speed="0.5">0.5× ★</button>
+              <button class="btn" type="button" data-speed="0.75">0.75× ★★</button>
+              <button class="btn active" type="button" data-speed="1">1× ★★★</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label class="label" for="repeatSelect">Loop repeats</label>
+            <select id="repeatSelect">
+              <option value="1">Play once</option>
+              <option value="3">Loop 3 times</option>
+              <option value="5" selected>Loop 5 times</option>
+              <option value="0">Loop endlessly</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <label class="label" for="pauseSelect">Pause between loops</label>
+            <select id="pauseSelect">
+              <option value="0">No pause</option>
+              <option value="1" selected>1 second</option>
+              <option value="2">2 seconds</option>
+              <option value="4">4 seconds</option>
+            </select>
+          </div>
+
+          <div class="control-group full">
+            <button class="award" id="awardBtn" type="button">I did it at 1× — earn ★★★</button>
+          </div>
+        </div>
+
+        <details class="setup" id="setupDetails">
+          <summary>Video setup for sharing</summary>
+          <p>Paste an unlisted YouTube link for this tab, then repeat on the other tab. The share link includes every video added so far. The videos themselves are not stored in GitHub.</p>
+          <div class="setup-grid">
+            <input id="youtubeInput" type="url" inputmode="url" placeholder="Paste unlisted YouTube link">
+            <div class="button-row">
+              <button class="btn primary" id="makeShareBtn" type="button">Make share link</button>
+              <button class="btn" id="copyShareBtn" type="button" disabled>Copy share link</button>
+            </div>
+            <input id="shareOutput" type="text" readonly placeholder="Share link will appear here">
+          </div>
+        </details>
+      </section>
+
+      <section class="card map-card" aria-label="Level map">
+        <h2 id="mapTitle">Video 1 level map</h2>
+        <p>Suggested path shown in order, but nothing is locked. Tap a level, combo, checkpoint, or small part.</p>
+
+        <div class="stats">
+          <div class="stat"><strong id="starTotal">0/36</strong><span>Stars</span></div>
+          <div class="stat"><strong id="xpTotal">0</strong><span>XP</span></div>
+          <div class="stat"><strong id="loopTotal">0</strong><span>Loops done</span></div>
+        </div>
+        <div class="overall-progress" aria-hidden="true"><div id="overallBar"></div></div>
+        <div class="badges" id="badges"></div>
+        <div class="nodes" id="nodes"></div>
+        <button class="reset" id="resetBtn" type="button">Reset stars and XP on this device</button>
+      </section>
+    </main>
+
+    <footer>Progress is saved only on this device. Share the page link with the dance group so everyone can earn their own stars.</footer>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    "use strict";
+
+    /*
+      ADDING A NEW VIDEO TAB LATER:
+      Copy one object in VIDEOS, give it a new id/title, set youtubeId or localSrc,
+      then define its parts, levels, and suggested node path.
+      Query links use ?v1=YOUTUBE_ID, ?v2=YOUTUBE_ID, and so on.
+    */
+    const VIDEOS = [
+      {
+        id: "video1",
+        title: "Video 1",
+        youtubeId: "",
+        localSrc: "video1.mp4",
+        parts: [
+          { id: "p1", title: "Opening / namaste", start: 0, end: 3 },
+          { id: "p2", title: "Marching groove", start: 3, end: 5 },
+          { id: "p3", title: "Arms up + turn", start: 5, end: 8 },
+          { id: "p4", title: "Side-step pumps", start: 8, end: 11 },
+          { id: "p5", title: "Reach and cross", start: 11, end: 14 },
+          { id: "p6", title: "Traveling steps", start: 14, end: 17 },
+          { id: "p7", title: "Palms-out sway", start: 17, end: 20 },
+          { id: "p8", title: "Bend and recover", start: 20, end: 23 },
+          { id: "p9", title: "Cross-arm rolls A", start: 23, end: 27 },
+          { id: "p10", title: "Cross-arm rolls B", start: 27, end: 32 },
+          { id: "p11", title: "Finish", start: 32, end: 34.17 }
+        ],
+        levels: [
+          { id: "l1", title: "Level 1", subtitle: "Opening, marching groove, arms up and turn", start: 0, end: 8, partIds: ["p1", "p2", "p3"] },
+          { id: "l2", title: "Level 2", subtitle: "Side-step pumps, reach and cross", start: 8, end: 14, partIds: ["p4", "p5"] },
+          { id: "l3", title: "Level 3", subtitle: "Traveling steps and palms-out sway", start: 14, end: 20, partIds: ["p6", "p7"] },
+          { id: "l4", title: "Level 4", subtitle: "Bend and recover, cross-arm rolls A", start: 20, end: 27, partIds: ["p8", "p9"] },
+          { id: "l5", title: "Level 5", subtitle: "Cross-arm rolls B and finish", start: 27, end: 34.17, partIds: ["p10", "p11"] }
+        ],
+        nodes: [
+          { id: "l1", kind: "level" },
+          { id: "l2", kind: "level" },
+          { id: "c12", kind: "combo", title: "Combo 1 + 2", subtitle: "Connect the opening through reach and cross", start: 0, end: 14 },
+          { id: "l3", kind: "level" },
+          { id: "c23", kind: "combo", title: "Combo 2 + 3", subtitle: "Practice the transition into traveling steps", start: 8, end: 20 },
+          { id: "k123", kind: "checkpoint", title: "Checkpoint Levels 1–3", subtitle: "First big run: opening to palms-out sway", start: 0, end: 20 },
+          { id: "l4", kind: "level" },
+          { id: "c34", kind: "combo", title: "Combo 3 + 4", subtitle: "Connect the sway into bend and rolls", start: 14, end: 27 },
+          { id: "l5", kind: "level" },
+          { id: "c45", kind: "combo", title: "Combo 4 + 5", subtitle: "Rolls all the way to the finish", start: 20, end: 34.17 },
+          { id: "k345", kind: "checkpoint", title: "Checkpoint Levels 3–5", subtitle: "Second big run: traveling steps to finish", start: 14, end: 34.17 },
+          { id: "final", kind: "final", title: "Final Boss", subtitle: "Full video, start to finish", start: 0, end: 34.17 }
+        ]
+      },
+      {
+        id: "video2",
+        title: "Video 2",
+        youtubeId: "",
+        localSrc: "video2.mp4",
+        parts: [
+          { id: "p1", title: "Raised-arm wave", start: 0, end: 4 },
+          { id: "p2", title: "Turn, bend and return", start: 4, end: 8 },
+          { id: "p3", title: "Side reach and leg lift", start: 8, end: 11 },
+          { id: "p4", title: "Hands-together travel", start: 11, end: 14 },
+          { id: "p5", title: "Side reach repeat", start: 14, end: 17 },
+          { id: "p6", title: "Hands together and open", start: 17, end: 20 },
+          { id: "p7", title: "Prayer and open sway A", start: 20, end: 23 },
+          { id: "p8", title: "Prayer and open sway B", start: 23, end: 26 },
+          { id: "p9", title: "Slow hand gestures", start: 26, end: 29 },
+          { id: "p10", title: "Gather and offer hands", start: 29, end: 31.5 },
+          { id: "p11", title: "Raised-arm finish", start: 31.5, end: 34.8 }
+        ],
+        levels: [
+          { id: "l1", title: "Level 1", subtitle: "Raised-arm wave, turn, bend and return", start: 0, end: 8, partIds: ["p1", "p2"] },
+          { id: "l2", title: "Level 2", subtitle: "Side reach, leg lift, hands-together travel", start: 8, end: 14, partIds: ["p3", "p4"] },
+          { id: "l3", title: "Level 3", subtitle: "Side reach repeat, hands together and open", start: 14, end: 20, partIds: ["p5", "p6"] },
+          { id: "l4", title: "Level 4", subtitle: "Prayer hands and open-arm sway", start: 20, end: 26, partIds: ["p7", "p8"] },
+          { id: "l5", title: "Level 5", subtitle: "Slow hand gestures, gather, offer, raised-arm finish", start: 26, end: 34.8, partIds: ["p9", "p10", "p11"] }
+        ],
+        nodes: [
+          { id: "l1", kind: "level" },
+          { id: "l2", kind: "level" },
+          { id: "c12", kind: "combo", title: "Combo 1 + 2", subtitle: "Wave and turn into reach and travel", start: 0, end: 14 },
+          { id: "l3", kind: "level" },
+          { id: "c23", kind: "combo", title: "Combo 2 + 3", subtitle: "Repeat the reach pattern smoothly", start: 8, end: 20 },
+          { id: "k123", kind: "checkpoint", title: "Checkpoint Levels 1–3", subtitle: "First big run: wave through hands open", start: 0, end: 20 },
+          { id: "l4", kind: "level" },
+          { id: "c34", kind: "combo", title: "Combo 3 + 4", subtitle: "Connect hands open into prayer sway", start: 14, end: 26 },
+          { id: "l5", kind: "level" },
+          { id: "c45", kind: "combo", title: "Combo 4 + 5", subtitle: "Prayer sway into slow gestures and finish", start: 20, end: 34.8 },
+          { id: "k345", kind: "checkpoint", title: "Checkpoint Levels 3–5", subtitle: "Second big run: reach repeat to finish", start: 14, end: 34.8 },
+          { id: "final", kind: "final", title: "Final Boss", subtitle: "Full video, start to finish", start: 0, end: 34.8 }
+        ]
+      }
+    ];
+
+    const STORAGE_KEY = "pongalDancePracticeV1";
+    const $ = (id) => document.getElementById(id);
+    const els = {
+      tabs: $("tabs"), stage: $("stage"), localVideo: $("localVideo"), ytPlayer: $("ytPlayer"),
+      notice: $("videoNotice"), currentTitle: $("currentTitle"), currentSubtitle: $("currentSubtitle"),
+      timePill: $("timePill"), segmentBar: $("segmentBar"), status: $("status"),
+      playPauseBtn: $("playPauseBtn"), restartBtn: $("restartBtn"), mirrorBtn: $("mirrorBtn"),
+      speedButtons: $("speedButtons"), repeatSelect: $("repeatSelect"), pauseSelect: $("pauseSelect"),
+      awardBtn: $("awardBtn"), nodes: $("nodes"), mapTitle: $("mapTitle"),
+      starTotal: $("starTotal"), xpTotal: $("xpTotal"), loopTotal: $("loopTotal"),
+      overallBar: $("overallBar"), badges: $("badges"), resetBtn: $("resetBtn"),
+      youtubeInput: $("youtubeInput"), makeShareBtn: $("makeShareBtn"),
+      copyShareBtn: $("copyShareBtn"), shareOutput: $("shareOutput"),
+      setupDetails: $("setupDetails"), toast: $("toast"), playerCard: $("playerCard")
+    };
+
+    let progress = loadProgress();
+    let currentVideoIndex = 0;
+    let currentSegment = null;
+    let playerMode = "none"; // local | youtube | none
+    let ytPlayer = null;
+    let ytReady = false;
+    let ytApiLoading = false;
+    let isPlaying = false;
+    let speed = 1;
+    let completedInRun = 0;
+    let handlingSegmentEnd = false;
+    let loopTimer = null;
+    let toastTimer = null;
+
+    function loadProgress() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        if (saved && typeof saved === "object") {
+          return { stars: saved.stars || {}, xp: saved.xp || 0, loops: saved.loops || 0 };
+        }
+      } catch (_) {}
+      return { stars: {}, xp: 0, loops: 0 };
+    }
+
+    function saveProgress() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(progress)); } catch (_) {}
+      renderStats();
+      renderNodes();
+    }
+
+    function currentVideo() { return VIDEOS[currentVideoIndex]; }
+    function starKey(nodeId) { return currentVideo().id + ":" + nodeId; }
+    function getStars(nodeId) { return progress.stars[starKey(nodeId)] || 0; }
+
+    function formatTime(seconds) {
+      const total = Math.max(0, Math.round(seconds));
+      return Math.floor(total / 60) + ":" + String(total % 60).padStart(2, "0");
+    }
+    function rangeText(segment) { return formatTime(segment.start) + "–" + formatTime(segment.end); }
+
+    function resolvedNodes(video) {
+      return video.nodes.map((node) => {
+        if (node.kind !== "level") return { ...node };
+        const level = video.levels.find((item) => item.id === node.id);
+        return { ...level, kind: "level" };
+      });
+    }
+
+    function parseYouTubeId(value) {
+      if (!value) return "";
+      const text = String(value).trim();
+      if (/^[A-Za-z0-9_-]{11}$/.test(text)) return text;
+      try {
+        const url = new URL(text);
+        if (url.hostname.includes("youtu.be")) return url.pathname.split("/").filter(Boolean)[0] || "";
+        if (url.searchParams.get("v")) return url.searchParams.get("v");
+        const parts = url.pathname.split("/").filter(Boolean);
+        const marker = parts.findIndex((part) => ["embed", "shorts", "live"].includes(part));
+        if (marker >= 0 && parts[marker + 1]) return parts[marker + 1];
+      } catch (_) {}
+      const match = text.match(/[A-Za-z0-9_-]{11}/);
+      return match ? match[0] : "";
+    }
+
+    function youtubeIdFor(video, index) {
+      const params = new URLSearchParams(location.search);
+      return parseYouTubeId(params.get("v" + (index + 1)) || video.youtubeId || "");
+    }
+
+    function renderTabs() {
+      els.tabs.innerHTML = "";
+      VIDEOS.forEach((video, index) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "tab";
+        button.textContent = video.title;
+        button.setAttribute("aria-selected", String(index === currentVideoIndex));
+        button.addEventListener("click", () => selectVideo(index));
+        els.tabs.appendChild(button);
+      });
+      const more = document.createElement("button");
+      more.type = "button";
+      more.className = "tab";
+      more.textContent = "More videos coming";
+      more.disabled = true;
+      els.tabs.appendChild(more);
+    }
+
+    function selectVideo(index) {
+      stopLoopTimer();
+      pausePlayer();
+      currentVideoIndex = index;
+      completedInRun = 0;
+      renderTabs();
+      els.mapTitle.textContent = currentVideo().title + " level map";
+      initSource();
+      const first = resolvedNodes(currentVideo())[0];
+      selectSegment({ ...first, nodeId: first.id, segmentKind: "node" }, false);
+      renderStats();
+      renderNodes();
+    }
+
+    function initSource() {
+      const video = currentVideo();
+      const ytId = youtubeIdFor(video, currentVideoIndex);
+      els.notice.hidden = true;
+      if (ytId) {
+        playerMode = "youtube";
+        els.localVideo.hidden = true;
+        els.ytPlayer.hidden = false;
+        loadYouTube(ytId);
+      } else if (video.localSrc) {
+        playerMode = "local";
+        els.ytPlayer.hidden = true;
+        els.localVideo.hidden = false;
+        if (!els.localVideo.src.endsWith(video.localSrc)) {
+          els.localVideo.src = video.localSrc;
+          els.localVideo.load();
+        }
+        els.localVideo.playbackRate = speed;
+      } else {
+        showNoVideo();
+      }
+    }
+
+    function showNoVideo() {
+      playerMode = "none";
+      els.localVideo.hidden = true;
+      els.ytPlayer.hidden = true;
+      els.notice.hidden = false;
+      els.setupDetails.open = true;
+      setStatus("Add the unlisted video link below to activate this tab.");
+    }
+
+    function loadYouTube(videoId) {
+      if (ytPlayer && ytReady) {
+        ytPlayer.cueVideoById({ videoId, startSeconds: currentSegment ? currentSegment.start : 0 });
+        ytPlayer.setPlaybackRate(speed);
+        return;
+      }
+      window.__pendingYouTubeId = videoId;
+      if (window.YT && window.YT.Player) {
+        createYouTubePlayer(videoId);
+        return;
+      }
+      if (ytApiLoading) return;
+      ytApiLoading = true;
+      const previous = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => {
+        if (typeof previous === "function") previous();
+        createYouTubePlayer(window.__pendingYouTubeId);
+      };
+      const script = document.createElement("script");
+      script.src = "https://www.youtube.com/iframe_api";
+      document.head.appendChild(script);
+    }
+
+    function createYouTubePlayer(videoId) {
+      if (!videoId || ytPlayer) return;
+      ytPlayer = new YT.Player("ytPlayer", {
+        videoId,
+        playerVars: { controls: 0, rel: 0, playsinline: 1, modestbranding: 1 },
+        events: {
+          onReady: () => {
+            ytReady = true;
+            ytPlayer.setPlaybackRate(speed);
+            if (currentSegment) ytPlayer.cueVideoById({ videoId, startSeconds: currentSegment.start });
+          },
+          onStateChange: (event) => {
+            isPlaying = event.data === YT.PlayerState.PLAYING;
+            updatePlayButton();
+          },
+          onError: () => setStatus("This video could not be embedded. Check that embedding is allowed for the unlisted video.")
+        }
+      });
+    }
+
+    function getTime() {
+      if (playerMode === "local") return els.localVideo.currentTime || 0;
+      if (playerMode === "youtube" && ytPlayer && ytReady && ytPlayer.getCurrentTime) return ytPlayer.getCurrentTime() || 0;
+      return currentSegment ? currentSegment.start : 0;
+    }
+
+    function seek(seconds) {
+      if (playerMode === "local") {
+        try { els.localVideo.currentTime = seconds; } catch (_) {}
+      } else if (playerMode === "youtube" && ytPlayer && ytReady) {
+        ytPlayer.seekTo(seconds, true);
+      }
+    }
+
+    function playPlayer() {
+      if (playerMode === "local") {
+        els.localVideo.playbackRate = speed;
+        const promise = els.localVideo.play();
+        if (promise) promise.catch(() => setStatus("Tap Play to start the video."));
+      } else if (playerMode === "youtube" && ytPlayer && ytReady) {
+        ytPlayer.setPlaybackRate(speed);
+        ytPlayer.playVideo();
+      } else {
+        showNoVideo();
+      }
+    }
+
+    function pausePlayer() {
+      if (playerMode === "local") els.localVideo.pause();
+      if (playerMode === "youtube" && ytPlayer && ytReady) ytPlayer.pauseVideo();
+      isPlaying = false;
+      updatePlayButton();
+    }
+
+    function setRate(value) {
+      speed = Number(value);
+      document.querySelectorAll("#speedButtons .btn").forEach((button) => {
+        button.classList.toggle("active", Number(button.dataset.speed) === speed);
+      });
+      if (playerMode === "local") els.localVideo.playbackRate = speed;
+      if (playerMode === "youtube" && ytPlayer && ytReady) ytPlayer.setPlaybackRate(speed);
+      updateAwardButton();
+    }
+
+    function selectSegment(segment, autoplay = true) {
+      stopLoopTimer();
+      handlingSegmentEnd = false;
+      completedInRun = 0;
+      currentSegment = segment;
+      els.currentTitle.textContent = segment.title;
+      els.currentSubtitle.textContent = segment.subtitle || "Loop this part until it feels easy.";
+      els.timePill.textContent = rangeText(segment);
+      seek(segment.start);
+      updateAwardButton();
+      renderNodes();
+      updateSegmentBar();
+      if (autoplay) {
+        playPlayer();
+        setStatus("Looping " + segment.title + " (" + rangeText(segment) + ").");
+        if (window.innerWidth <= 900) els.playerCard.scrollIntoView({ behavior: "smooth", block: "start" });
+      } else {
+        setStatus("Ready: " + segment.title + " (" + rangeText(segment) + "). Tap Play or choose any level.");
+      }
+    }
+
+    function restartSegment() {
+      if (!currentSegment) return;
+      stopLoopTimer();
+      handlingSegmentEnd = false;
+      completedInRun = 0;
+      seek(currentSegment.start);
+      playPlayer();
+      setStatus("Restarted " + currentSegment.title + ".");
+    }
+
+    function stopLoopTimer() {
+      if (loopTimer) clearTimeout(loopTimer);
+      loopTimer = null;
+    }
+
+    function onSegmentEnd() {
+      if (!currentSegment || handlingSegmentEnd) return;
+      handlingSegmentEnd = true;
+      completedInRun += 1;
+      progress.loops += 1;
+      progress.xp += 10;
+      saveProgress();
+
+      const repeat = Number(els.repeatSelect.value);
+      const pauseSeconds = Number(els.pauseSelect.value);
+      if (repeat > 0 && completedInRun >= repeat) {
+        pausePlayer();
+        seek(Math.max(currentSegment.start, currentSegment.end - 0.05));
+        setStatus("Done — " + completedInRun + (completedInRun === 1 ? " loop" : " loops") + " complete. Mark your stars or go again.");
+        showToast("Loop set complete. Nice work!");
+        handlingSegmentEnd = false;
+        return;
+      }
+
+      pausePlayer();
+      setStatus("Loop " + completedInRun + " done. Get ready…");
+      loopTimer = setTimeout(() => {
+        seek(currentSegment.start);
+        handlingSegmentEnd = false;
+        playPlayer();
+      }, Math.max(0, pauseSeconds * 1000));
+    }
+
+    function tick() {
+      if (!currentSegment) return;
+      const time = getTime();
+      updateSegmentBar(time);
+      if (isPlaying && time >= currentSegment.end - 0.04) onSegmentEnd();
+    }
+
+    function updateSegmentBar(time = getTime()) {
+      if (!currentSegment) return;
+      const length = Math.max(.1, currentSegment.end - currentSegment.start);
+      const pct = Math.min(100, Math.max(0, ((time - currentSegment.start) / length) * 100));
+      els.segmentBar.style.width = pct + "%";
+    }
+
+    function updatePlayButton() {
+      els.playPauseBtn.textContent = isPlaying ? "Pause" : "Play";
+    }
+
+    function setStatus(text) { els.status.textContent = text; }
+
+    function starsForSpeed() {
+      if (speed <= 0.5) return 1;
+      if (speed <= 0.75) return 2;
+      return 3;
+    }
+
+    function updateAwardButton() {
+      if (!currentSegment || currentSegment.segmentKind !== "node") {
+        els.awardBtn.disabled = true;
+        els.awardBtn.textContent = "Practice this part, then earn stars on its level";
+        return;
+      }
+      const earned = starsForSpeed();
+      const existing = getStars(currentSegment.nodeId);
+      els.awardBtn.disabled = false;
+      els.awardBtn.textContent = existing >= earned
+        ? "Already earned " + "★".repeat(existing) + " — try a faster speed for more"
+        : "I did it at " + speed + "× — earn " + "★".repeat(earned);
+    }
+
+    function awardStars() {
+      if (!currentSegment || currentSegment.segmentKind !== "node") return;
+      const earned = starsForSpeed();
+      const key = starKey(currentSegment.nodeId);
+      const existing = progress.stars[key] || 0;
+      if (earned > existing) {
+        progress.stars[key] = earned;
+        progress.xp += (earned - existing) * 25;
+        saveProgress();
+        showToast(currentSegment.title + ": " + "★".repeat(earned) + " earned!");
+        setStatus("Stars saved on this device. Pick the next level or keep looping.");
+      } else {
+        showToast("You already have " + "★".repeat(existing) + " here. Try the next speed.");
+      }
+      updateAwardButton();
+    }
+
+    function renderStats() {
+      const nodes = resolvedNodes(currentVideo());
+      const maxStars = nodes.length * 3;
+      const totalStars = nodes.reduce((sum, node) => sum + getStars(node.id), 0);
+      els.starTotal.textContent = totalStars + "/" + maxStars;
+      els.xpTotal.textContent = progress.xp;
+      els.loopTotal.textContent = progress.loops;
+      els.overallBar.style.width = (maxStars ? (totalStars / maxStars) * 100 : 0) + "%";
+
+      const badges = [
+        { label: "First Turn", earned: getStars("l1") >= 1 },
+        { label: "Combo Master", earned: nodes.some((node) => node.kind === "combo" && getStars(node.id) >= 3) },
+        { label: "Checkpoint Champ", earned: nodes.some((node) => node.kind === "checkpoint" && getStars(node.id) >= 1) },
+        { label: "Full Run", earned: getStars("final") >= 1 },
+        { label: "Speed Star", earned: nodes.some((node) => getStars(node.id) >= 3) }
+      ];
+      els.badges.innerHTML = "";
+      badges.forEach((badge) => {
+        const span = document.createElement("span");
+        span.className = "badge" + (badge.earned ? " earned" : "");
+        span.textContent = badge.label;
+        els.badges.appendChild(span);
+      });
+    }
+
+    function renderNodes() {
+      const video = currentVideo();
+      const nodes = resolvedNodes(video);
+      els.nodes.innerHTML = "";
+      nodes.forEach((node, index) => {
+        const article = document.createElement("article");
+        article.className = "node " + node.kind;
+        if (currentSegment && currentSegment.segmentKind === "node" && currentSegment.nodeId === node.id) {
+          article.classList.add("active");
+        }
+
+        const top = document.createElement("div");
+        top.className = "node-top";
+        const number = document.createElement("div");
+        number.className = "node-number";
+        number.textContent = node.kind === "final" ? "★" : String(index + 1);
+        const heading = document.createElement("div");
+        const h3 = document.createElement("h3");
+        h3.textContent = node.title;
+        const meta = document.createElement("div");
+        meta.className = "meta";
+        meta.textContent = node.subtitle + " · " + rangeText(node);
+        heading.append(h3, meta);
+        const stars = document.createElement("div");
+        stars.className = "stars";
+        stars.setAttribute("aria-label", getStars(node.id) + " of 3 stars");
+        for (let i = 1; i <= 3; i++) {
+          const star = document.createElement("span");
+          star.textContent = "★";
+          if (i <= getStars(node.id)) star.className = "filled";
+          stars.appendChild(star);
+        }
+        top.append(number, heading, stars);
+        article.appendChild(top);
+
+        const actions = document.createElement("div");
+        actions.className = "node-actions";
+        const play = document.createElement("button");
+        play.type = "button";
+        play.className = "btn primary";
+        play.textContent = "Loop " + node.title;
+        play.addEventListener("click", () => selectSegment({ ...node, nodeId: node.id, segmentKind: "node" }, true));
+        actions.appendChild(play);
+        article.appendChild(actions);
+
+        if (node.kind === "level" && node.partIds) {
+          const parts = document.createElement("div");
+          parts.className = "parts";
+          node.partIds.forEach((partId) => {
+            const part = video.parts.find((item) => item.id === partId);
+            if (!part) return;
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "part-btn";
+            if (currentSegment && currentSegment.segmentKind === "part" && currentSegment.id === part.id) {
+              button.classList.add("active");
+            }
+            const left = document.createElement("span");
+            left.textContent = "Loop part: " + part.title;
+            const right = document.createElement("span");
+            right.textContent = rangeText(part);
+            button.append(left, right);
+            button.addEventListener("click", () => selectSegment({
+              ...part,
+              subtitle: "Small part from " + node.title + ". Loop it, then try the whole level.",
+              nodeId: node.id,
+              segmentKind: "part"
+            }, true));
+            parts.appendChild(button);
+          });
+          article.appendChild(parts);
+        }
+        els.nodes.appendChild(article);
+      });
+    }
+
+    function showToast(text) {
+      els.toast.textContent = text;
+      els.toast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => els.toast.classList.remove("show"), 2600);
+    }
+
+    function makeShareLink() {
+      const id = parseYouTubeId(els.youtubeInput.value);
+      if (!id) {
+        showToast("Paste a valid YouTube link first.");
+        return;
+      }
+      let savedIds = {};
+      try { savedIds = JSON.parse(localStorage.getItem("pongalDanceVideoIds")) || {}; } catch (_) {}
+      const params = new URLSearchParams(location.search);
+      VIDEOS.forEach((video, index) => {
+        const existing = parseYouTubeId(params.get("v" + (index + 1)) || "");
+        if (existing) savedIds["v" + (index + 1)] = existing;
+      });
+      savedIds["v" + (currentVideoIndex + 1)] = id;
+      try { localStorage.setItem("pongalDanceVideoIds", JSON.stringify(savedIds)); } catch (_) {}
+
+      const url = new URL(location.href);
+      Object.entries(savedIds).forEach(([key, value]) => url.searchParams.set(key, value));
+      url.hash = "";
+      els.shareOutput.value = url.toString();
+      els.copyShareBtn.disabled = false;
+      const added = Object.keys(savedIds).length;
+      showToast("Share link ready with " + added + (added === 1 ? " video" : " videos") + ". Add the other tab too, then send it to the group.");
+    }
+
+    els.playPauseBtn.addEventListener("click", () => {
+      if (!currentSegment) return;
+      if (isPlaying) {
+        stopLoopTimer();
+        pausePlayer();
+        setStatus("Paused at " + formatTime(getTime()) + ".");
+      } else {
+        const repeat = Number(els.repeatSelect.value);
+        if ((repeat > 0 && completedInRun >= repeat) || getTime() >= currentSegment.end - 0.08) {
+          restartSegment();
+        } else {
+          playPlayer();
+          setStatus("Playing " + currentSegment.title + ".");
+        }
+      }
+    });
+    els.restartBtn.addEventListener("click", restartSegment);
+    els.mirrorBtn.addEventListener("click", () => {
+      const mirrored = els.stage.classList.toggle("mirrored");
+      els.mirrorBtn.classList.toggle("active", mirrored);
+      els.mirrorBtn.setAttribute("aria-pressed", String(mirrored));
+      setStatus(mirrored ? "Mirror mode on — copy the dancer like a mirror." : "Mirror mode off.");
+    });
+    els.speedButtons.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-speed]");
+      if (button) setRate(button.dataset.speed);
+    });
+    els.awardBtn.addEventListener("click", awardStars);
+    els.makeShareBtn.addEventListener("click", makeShareLink);
+    els.copyShareBtn.addEventListener("click", async () => {
+      if (!els.shareOutput.value) return;
+      try {
+        await navigator.clipboard.writeText(els.shareOutput.value);
+        showToast("Share link copied.");
+      } catch (_) {
+        els.shareOutput.select();
+        document.execCommand("copy");
+        showToast("Share link copied.");
+      }
+    });
+    els.resetBtn.addEventListener("click", () => {
+      if (!confirm("Reset stars, XP, and loop count on this device?")) return;
+      progress = { stars: {}, xp: 0, loops: 0 };
+      saveProgress();
+      updateAwardButton();
+      showToast("Progress reset on this device.");
+    });
+
+    els.localVideo.addEventListener("play", () => { isPlaying = true; updatePlayButton(); });
+    els.localVideo.addEventListener("pause", () => { isPlaying = false; updatePlayButton(); });
+    els.localVideo.addEventListener("error", () => {
+      if (playerMode === "local" && !youtubeIdFor(currentVideo(), currentVideoIndex)) showNoVideo();
+    }, true);
+
+    renderTabs();
+    selectVideo(0);
+    setRate(1);
+    setInterval(tick, 90);
+  </script>
+</body>
+</html>
