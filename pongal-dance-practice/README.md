@@ -11,6 +11,7 @@ A gamified, shareable dance practice page.
 - Loop repeats, pause between loops, mirror mode, and 0.5× / 0.75× / 1× speeds.
 - Speed stars: 1 star at 0.5×, 2 stars at 0.75×, 3 stars at full speed.
 - Stars, XP, loop count, and badges saved in each dancer's own browser.
+- TV mode with full screen, larger controls, strong focus highlight, arrow-key/remote navigation, media play/pause keys, number keys 1–5 for levels, 0 for Final Boss, and Channel +/− to move through the level path. Add `?tv=1` to the page link to start in TV mode.
 
 ## Videos in the repo
 
