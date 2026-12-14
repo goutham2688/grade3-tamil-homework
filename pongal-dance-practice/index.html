@@ -105,13 +105,15 @@
       border-radius: 18px;
       overflow: hidden;
     }
+    .stage video {
       position: absolute;
       inset: 0;
       width: 100%;
       height: 100%;
       border: 0;
+      object-fit: contain;
+      background: #17120e;
     }
-    .stage video { object-fit: contain; background: #17120e; }
     .stage.mirrored video, .stage.mirrored iframe { transform: scaleX(-1); }
     .notice {
       position: absolute;
@@ -123,7 +125,9 @@
       color: white;
       background: linear-gradient(145deg, var(--green-dark), var(--maroon));
     }
+    .notice[hidden] { display: none !important; }
     .notice strong { display: block; font-size: 1.35rem; margin-bottom: 8px; }
+    .notice .btn { margin-top: 16px; }
     .segment-progress {
       height: 10px;
       background: #f0e2cb;
@@ -446,13 +450,14 @@
     .tabs {
       position: sticky; top: 8px; z-index: 40;
       padding: 8px; border: 1px solid var(--line); border-radius: 20px;
-      background: rgba(255, 248, 235, .94); backdrop-filter: blur(12px);
+      background: #fff8eb; backdrop-filter: blur(12px);
       box-shadow: 0 10px 28px rgba(74, 44, 20, .14);
     }
     .video-section { margin-top: 18px; scroll-margin-top: 88px; }
     .video-section[hidden] { display: none !important; }
     .player-column { top: 82px; }
     .summary-card { margin: 8px 0 24px; }
+    .player-visual { background: #fffaf0; }
     body.tv-mode .player-column { top: 88px; }
     @media (max-width: 900px) {
       .tabs { top: 6px; }
@@ -689,9 +694,9 @@
                   <div class="time-pill" data-role="timePill"></div>
                 </div>
                 <div class="stage" data-role="stage">
-                  <video data-role="video" playsinline preload="metadata" src="${video.localSrc}"></video>
+                  <video data-role="video" playsinline preload="none"></video>
                   <div class="notice" data-role="notice" hidden>
-                    <div><strong>Video could not load</strong>Check your connection and refresh the page.</div>
+                    <div><strong>Video could not load</strong>Tap retry, or check your connection.<br><button class="btn primary" data-role="retryBtn" type="button">Retry video</button></div>
                   </div>
                 </div>
                 <div class="segment-progress" aria-hidden="true"><div data-role="segmentBar"></div></div>
@@ -779,6 +784,7 @@
         instance.tabButton.tabIndex = selected ? 0 : -1;
       });
       activeInstance = target;
+      ensureVideoLoaded(target);
       try { history.replaceState(null, "", "#" + target.video.id); } catch (_) {}
       if (scrollToPanel) target.section.scrollIntoView({ behavior: "smooth", block: "start" });
       if (focusPlay) target.refs.playPauseBtn.focus({ preventScroll: true });
@@ -801,19 +807,52 @@
         if (button) setRate(instance, button.dataset.speed);
       });
       r.awardBtn.addEventListener("click", () => awardStars(instance));
+      r.retryBtn.addEventListener("click", () => retryVideo(instance));
       r.video.addEventListener("play", () => { instance.isPlaying = true; updatePlayButton(instance); });
       r.video.addEventListener("pause", () => { instance.isPlaying = false; updatePlayButton(instance); });
+      r.video.addEventListener("loadedmetadata", () => {
+        r.notice.hidden = true;
+        if (instance.segment && Math.abs((r.video.currentTime || 0) - instance.segment.start) > 0.25) {
+          try { r.video.currentTime = instance.segment.start; } catch (_) {}
+        }
+      });
+      r.video.addEventListener("canplay", () => { r.notice.hidden = true; });
+      r.video.addEventListener("playing", () => { r.notice.hidden = true; });
       r.video.addEventListener("error", () => {
+        if (r.video.readyState >= 2) { r.notice.hidden = true; return; }
         r.notice.hidden = false;
-        setStatus(instance, "Video could not load. Check your connection and refresh.");
+        setStatus(instance, "Video could not load. Tap Retry video.");
       }, true);
     }
 
+    function ensureVideoLoaded(instance) {
+      const video = instance.refs.video;
+      if (!video.getAttribute("src")) {
+        video.src = instance.video.localSrc;
+        video.load();
+      }
+    }
+    function retryVideo(instance) {
+      const video = instance.refs.video;
+      instance.refs.notice.hidden = true;
+      video.src = instance.video.localSrc + "?retry=" + Date.now();
+      video.load();
+      setStatus(instance, "Reloading " + instance.video.title + "…");
+      const onReady = () => {
+        video.removeEventListener("canplay", onReady);
+        if (instance.segment) {
+          try { video.currentTime = instance.segment.start; } catch (_) {}
+        }
+        playInstance(instance);
+      };
+      video.addEventListener("canplay", onReady);
+    }
     function pauseOthers(except) {
       instances.forEach((instance) => { if (instance !== except) pauseInstance(instance); });
     }
     function playInstance(instance) {
       activeInstance = instance;
+      ensureVideoLoaded(instance);
       pauseOthers(instance);
       instance.refs.video.playbackRate = instance.speed;
       const promise = instance.refs.video.play();
@@ -865,6 +904,7 @@
     }
     function selectSegment(instance, segment, autoplay = true) {
       activeInstance = instance;
+      if (autoplay) ensureVideoLoaded(instance);
       stopLoopTimer(instance);
       instance.handlingSegmentEnd = false;
       instance.completedInRun = 0;
