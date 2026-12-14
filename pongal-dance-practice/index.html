@@ -441,6 +441,23 @@
       .controls-card { margin-bottom: 14px; }
       body.tv-mode .section-grid { display: block; }
     }
+
+    /* Separate video tabs, with levels easy to reach inside each tab. */
+    .tabs {
+      position: sticky; top: 8px; z-index: 40;
+      padding: 8px; border: 1px solid var(--line); border-radius: 20px;
+      background: rgba(255, 248, 235, .94); backdrop-filter: blur(12px);
+      box-shadow: 0 10px 28px rgba(74, 44, 20, .14);
+    }
+    .video-section { margin-top: 18px; scroll-margin-top: 88px; }
+    .video-section[hidden] { display: none !important; }
+    .player-column { top: 82px; }
+    .summary-card { margin: 8px 0 24px; }
+    body.tv-mode .player-column { top: 88px; }
+    @media (max-width: 900px) {
+      .tabs { top: 6px; }
+      .player-visual { top: 76px; }
+    }
   </style>
 </head>
 <body>
@@ -448,8 +465,8 @@
     <header>
       <span class="eyebrow">Practice Game</span>
       <h1>Pongal Dance Practice</h1>
-      <p class="subtitle">Scroll through both videos, pick any level or small part, and loop it. Every level is open — jump around freely.</p>
-      <nav class="tabs" id="jumpNav" aria-label="Jump to a practice video"></nav>
+      <p class="subtitle">Choose a video tab, then scroll its levels and tap any level or small part to loop it. Every level is open — jump around freely.</p>
+      <nav class="tabs" id="jumpNav" role="tablist" aria-label="Practice videos"></nav>
       <div class="tv-actions">
         <button class="btn maroon" id="tvModeBtn" type="button" aria-pressed="false">TV Mode + Full Screen</button>
         <button class="btn" id="fullscreenBtn" type="button">Full Screen</button>
@@ -458,9 +475,11 @@
     </header>
 
     <main>
+
+      <div id="videoSections"></div>
       <section class="card summary-card" aria-label="Overall progress">
-        <h2>All videos, all levels</h2>
-        <p>Scroll down through Video 1 and Video 2. Tap any level, combo, checkpoint, or small part to loop it in that video.</p>
+        <h2>Overall progress</h2>
+        <p>Stars, XP, and badges across both video tabs. Progress saves on this device.</p>
         <div class="stats">
           <div class="stat"><strong id="starTotal">0/72</strong><span>Stars</span></div>
           <div class="stat"><strong id="xpTotal">0</strong><span>XP</span></div>
@@ -470,9 +489,7 @@
         <div class="badges" id="badges"></div>
         <button class="reset" id="resetBtn" type="button">Reset stars and XP on this device</button>
       </section>
-
-      <div id="videoSections"></div>
-      <div class="more-videos">More videos will be added below as new sections.</div>
+      <div class="more-videos">More videos will be added as new tabs.</div>
     </main>
 
     <footer>Progress is saved only on this device. Share the page link with the dance group so everyone can earn their own stars.</footer>
@@ -622,22 +639,42 @@
       els.jumpNav.innerHTML = "";
       els.sections.innerHTML = "";
       instances = VIDEOS.map((video, index) => {
-        const jump = document.createElement("a");
+        const jump = document.createElement("button");
+        jump.type = "button";
         jump.className = "tab";
-        jump.href = "#" + video.id;
-        jump.textContent = "↓ " + video.title;
-        jump.dataset.focusKey = "jump-" + video.id;
+        jump.id = "tab-" + video.id;
+        jump.setAttribute("role", "tab");
+        jump.setAttribute("aria-controls", "panel-" + video.id);
+        jump.setAttribute("aria-selected", "false");
+        jump.textContent = video.title;
+        jump.dataset.focusKey = "tab-" + video.id;
+        jump.addEventListener("click", () => activateVideo(index, true, false));
+        jump.addEventListener("keydown", (event) => {
+          let next = null;
+          if (event.key === "ArrowRight") next = (index + 1) % VIDEOS.length;
+          if (event.key === "ArrowLeft") next = (index - 1 + VIDEOS.length) % VIDEOS.length;
+          if (event.key === "Home") next = 0;
+          if (event.key === "End") next = VIDEOS.length - 1;
+          if (next !== null) {
+            event.preventDefault();
+            event.stopPropagation();
+            activateVideo(next, true, false);
+            instances[next].tabButton.focus();
+          }
+        });
         els.jumpNav.appendChild(jump);
 
         const section = document.createElement("section");
         section.className = "video-section";
-        section.id = video.id;
-        section.setAttribute("aria-label", video.title + " levels");
+        section.id = "panel-" + video.id;
+        section.setAttribute("role", "tabpanel");
+        section.setAttribute("aria-labelledby", "tab-" + video.id);
+        section.hidden = true;
         section.innerHTML = `
           <div class="section-head">
             <div>
               <h2>${video.title}</h2>
-              <p>All levels, combos, checkpoints, and small parts for this video.</p>
+              <p>All levels, combos, checkpoints, and small parts in this tab.</p>
             </div>
             <div class="time-pill" data-role="sectionStars"></div>
           </div>
@@ -715,7 +752,7 @@
         const refs = {};
         section.querySelectorAll("[data-role]").forEach((el) => { refs[el.dataset.role] = el; });
         const instance = {
-          video, index, section, refs,
+          video, index, section, refs, tabButton: jump,
           segment: null, speed: 1, isPlaying: false,
           completedInRun: 0, handlingSegmentEnd: false, loopTimer: null
         };
@@ -724,8 +761,27 @@
         selectSegment(instance, { ...first, nodeId: first.id, segmentKind: "node" }, false);
         return instance;
       });
-      activeInstance = instances[0] || null;
+      const hashId = location.hash.replace("#", "");
+      const initialIndex = Math.max(0, instances.findIndex((instance) => instance.video.id === hashId));
+      activateVideo(initialIndex, false, false);
       renderStats();
+    }
+
+    function activateVideo(index, scrollToPanel = true, focusPlay = false) {
+      const target = instances[index];
+      if (!target) return;
+      instances.forEach((instance) => {
+        const selected = instance === target;
+        if (!selected) pauseInstance(instance);
+        instance.section.hidden = !selected;
+        instance.tabButton.classList.toggle("active", selected);
+        instance.tabButton.setAttribute("aria-selected", String(selected));
+        instance.tabButton.tabIndex = selected ? 0 : -1;
+      });
+      activeInstance = target;
+      try { history.replaceState(null, "", "#" + target.video.id); } catch (_) {}
+      if (scrollToPanel) target.section.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (focusPlay) target.refs.playPauseBtn.focus({ preventScroll: true });
     }
 
     function bindInstance(instance) {
@@ -903,7 +959,7 @@
         progress.xp += (earned - existing) * 25;
         saveProgress();
         showToast(instance.video.title + " " + instance.segment.title + ": " + "★".repeat(earned) + " earned!");
-        setStatus(instance, "Stars saved on this device. Scroll to the next level or keep looping.");
+        setStatus(instance, "Stars saved on this device. Choose the next level or keep looping.");
       } else {
         showToast("You already have " + "★".repeat(existing) + " here. Try the next speed.");
       }
@@ -1120,11 +1176,7 @@
       setStatus(instance, "Speed " + instance.speed + "×.");
     }
     function jumpToVideo(index) {
-      const instance = instances[(index + instances.length) % instances.length];
-      if (!instance) return;
-      activeInstance = instance;
-      instance.section.scrollIntoView({ behavior: "smooth", block: "start" });
-      instance.refs.playPauseBtn.focus({ preventScroll: true });
+      activateVideo((index + instances.length) % instances.length, true, true);
     }
     function handleRemoteKey(event) {
       const target = event.target;
