@@ -4,7 +4,7 @@ A gamified, shareable dance practice page.
 
 ## What it does
 
-- One tab per practice video.
+- One scrolling page listing every video embed, level, combo, checkpoint, and small part; jump links at the top go to each video section.
 - Step-based levels that are always open — no locking.
 - Smaller loopable parts inside each level.
 - Progressive combos and checkpoints that merge earlier sections.
