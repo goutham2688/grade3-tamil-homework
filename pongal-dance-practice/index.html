@@ -384,8 +384,8 @@
           <div id="ytPlayer" hidden></div>
           <div class="notice" id="videoNotice" hidden>
             <div>
-              <strong>Video link needed</strong>
-              Add the unlisted video link in “Video setup” below, then share the link it creates.
+              <strong>Video could not load</strong>
+              Check your connection and refresh the page.
             </div>
           </div>
         </div>
@@ -437,18 +437,6 @@
           </div>
         </div>
 
-        <details class="setup" id="setupDetails">
-          <summary>Video setup for sharing</summary>
-          <p>Paste an unlisted YouTube link for this tab, then repeat on the other tab. The share link includes every video added so far. The videos themselves are not stored in GitHub.</p>
-          <div class="setup-grid">
-            <input id="youtubeInput" type="url" inputmode="url" placeholder="Paste unlisted YouTube link">
-            <div class="button-row">
-              <button class="btn primary" id="makeShareBtn" type="button">Make share link</button>
-              <button class="btn" id="copyShareBtn" type="button" disabled>Copy share link</button>
-            </div>
-            <input id="shareOutput" type="text" readonly placeholder="Share link will appear here">
-          </div>
-        </details>
       </section>
 
       <section class="card map-card" aria-label="Level map">
@@ -476,9 +464,9 @@
 
     /*
       ADDING A NEW VIDEO TAB LATER:
-      Copy one object in VIDEOS, give it a new id/title, set youtubeId or localSrc,
-      then define its parts, levels, and suggested node path.
-      Query links use ?v1=YOUTUBE_ID, ?v2=YOUTUBE_ID, and so on.
+      Copy one object in VIDEOS, give it a new id/title, add its MP4 beside
+      index.html, set localSrc to that filename, then define its parts,
+      levels, and suggested node path.
     */
     const VIDEOS = [
       {
@@ -574,9 +562,7 @@
       awardBtn: $("awardBtn"), nodes: $("nodes"), mapTitle: $("mapTitle"),
       starTotal: $("starTotal"), xpTotal: $("xpTotal"), loopTotal: $("loopTotal"),
       overallBar: $("overallBar"), badges: $("badges"), resetBtn: $("resetBtn"),
-      youtubeInput: $("youtubeInput"), makeShareBtn: $("makeShareBtn"),
-      copyShareBtn: $("copyShareBtn"), shareOutput: $("shareOutput"),
-      setupDetails: $("setupDetails"), toast: $("toast"), playerCard: $("playerCard")
+      toast: $("toast"), playerCard: $("playerCard")
     };
 
     let progress = loadProgress();
@@ -709,8 +695,7 @@
       els.localVideo.hidden = true;
       els.ytPlayer.hidden = true;
       els.notice.hidden = false;
-      els.setupDetails.open = true;
-      setStatus("Add the unlisted video link below to activate this tab.");
+      setStatus("Video could not load. Check your connection and refresh.");
     }
 
     function loadYouTube(videoId) {
@@ -1029,31 +1014,6 @@
       toastTimer = setTimeout(() => els.toast.classList.remove("show"), 2600);
     }
 
-    function makeShareLink() {
-      const id = parseYouTubeId(els.youtubeInput.value);
-      if (!id) {
-        showToast("Paste a valid YouTube link first.");
-        return;
-      }
-      let savedIds = {};
-      try { savedIds = JSON.parse(localStorage.getItem("pongalDanceVideoIds")) || {}; } catch (_) {}
-      const params = new URLSearchParams(location.search);
-      VIDEOS.forEach((video, index) => {
-        const existing = parseYouTubeId(params.get("v" + (index + 1)) || "");
-        if (existing) savedIds["v" + (index + 1)] = existing;
-      });
-      savedIds["v" + (currentVideoIndex + 1)] = id;
-      try { localStorage.setItem("pongalDanceVideoIds", JSON.stringify(savedIds)); } catch (_) {}
-
-      const url = new URL(location.href);
-      Object.entries(savedIds).forEach(([key, value]) => url.searchParams.set(key, value));
-      url.hash = "";
-      els.shareOutput.value = url.toString();
-      els.copyShareBtn.disabled = false;
-      const added = Object.keys(savedIds).length;
-      showToast("Share link ready with " + added + (added === 1 ? " video" : " videos") + ". Add the other tab too, then send it to the group.");
-    }
-
     els.playPauseBtn.addEventListener("click", () => {
       if (!currentSegment) return;
       if (isPlaying) {
@@ -1082,18 +1042,6 @@
       if (button) setRate(button.dataset.speed);
     });
     els.awardBtn.addEventListener("click", awardStars);
-    els.makeShareBtn.addEventListener("click", makeShareLink);
-    els.copyShareBtn.addEventListener("click", async () => {
-      if (!els.shareOutput.value) return;
-      try {
-        await navigator.clipboard.writeText(els.shareOutput.value);
-        showToast("Share link copied.");
-      } catch (_) {
-        els.shareOutput.select();
-        document.execCommand("copy");
-        showToast("Share link copied.");
-      }
-    });
     els.resetBtn.addEventListener("click", () => {
       if (!confirm("Reset stars, XP, and loop count on this device?")) return;
       progress = { stars: {}, xp: 0, loops: 0 };
